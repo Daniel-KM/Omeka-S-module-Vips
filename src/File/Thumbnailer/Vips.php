@@ -157,18 +157,18 @@ class Vips extends AbstractThumbnailer
         $tempPath = $newFile->getTempPath() . '.jpg';
         $newFile->delete();
 
-        // Vips keeps the metadata by default.
+        // Vips keeps the metadata by default. The color profile is always kept,
+        // and the old versions cannot strip the other metadata only.
         $saveOptions = [];
         $quality = (int) ($options['quality'] ?? 0);
         if ($quality > 0 && $quality <= 100) {
             $saveOptions['Q'] = $quality;
         }
-        if (isset($options['keep_metadata']) && !$options['keep_metadata']) {
-            if (version_compare(\Jcupitt\Vips\Config::version(), '8.15', '>=')) {
-                $saveOptions['keep'] = 'none';
-            } else {
-                $saveOptions['strip'] = true;
-            }
+        if (isset($options['keep_metadata'])
+            && !$options['keep_metadata']
+            && version_compare(\Jcupitt\Vips\Config::version(), '8.15', '>=')
+        ) {
+            $saveOptions['keep'] = 'icc';
         }
 
         try {
