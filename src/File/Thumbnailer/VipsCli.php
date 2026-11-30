@@ -188,7 +188,16 @@ class VipsCli extends AbstractThumbnailer
 
         $tempFile = $this->tempFileFactory->build();
         $tempPath = $tempFile->getTempPath() . '.jpg';
-        $tempPathCommand = $tempPath . '[background=255 255 255,optimize-coding]';
+        // Vips keeps the metadata by default.
+        $saveOptions = 'background=255 255 255,optimize-coding';
+        $quality = (int) ($options['quality'] ?? 0);
+        if ($quality > 0 && $quality <= 100) {
+            $saveOptions .= ',Q=' . $quality;
+        }
+        if (isset($options['keep_metadata']) && !$options['keep_metadata']) {
+            $saveOptions .= version_compare($this->getVipsVersion(), 'vips-8.15', '>=') ? ',keep=none' : ',strip';
+        }
+        $tempPathCommand = $tempPath . '[' . $saveOptions . ']';
         $tempFile->delete();
 
         $command = sprintf(
