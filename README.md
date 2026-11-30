@@ -200,6 +200,49 @@ Check the installation with:
 php -m | grep vips
 ```
 
+##### php-vips with php 8.6 and later
+
+The extension [php-vips-ext] is deprecated upstream: php-vips 2 uses ffi, so the
+extension "will not be updated again". Its last revision ([b05b5c5a], October
+2024, after the release 1.0.13) still builds up to php 8.5, but no longer with
+php 8.6, that removed `zend_parse_parameter()`, `WRONG_PARAM_COUNT` and
+`zval_dtor()`. There is no maintained fork and no distribution package for php
+8.6.
+
+The module includes a patch for this revision: [data/patches/php-vips-ext-php86.patch].
+It replaces `zend_parse_parameter()` by direct checks of the argument types,
+`WRONG_PARAM_COUNT` by `zend_argument_count_error()` and `RETURN_THROWS()`, and
+`zval_dtor()` by `zval_ptr_dtor_nogc()`. It was checked with php 8.6.0 on Debian
+Trixie: the extension builds and loads, `vips_call()` works with
+arguments and options, and a missing argument throws an `ArgumentCountError`.
+
+For Debian/Ubuntu (adapt the php version):
+
+```sh
+sudo apt install --no-install-recommends libvips-dev php-dev patch
+curl -fsSL -o /tmp/php-vips-ext.tgz https://codeload.github.com/libvips/php-vips-ext/tar.gz/b05b5c5a
+tar -xzf /tmp/php-vips-ext.tgz -C /tmp
+mv /tmp/php-vips-ext-b05b5c5a* /tmp/php-vips-ext
+patch -p1 -d /tmp/php-vips-ext < modules/Vips/data/patches/php-vips-ext-php86.patch
+cd /tmp/php-vips-ext && phpize && ./configure && make && sudo make install
+echo "extension=vips.so" | sudo tee /etc/php/8.6/mods-available/vips.ini
+sudo phpenmod vips
+```
+
+With the docker images based on the official php images, the patched directory
+can be passed to [install-php-extensions] (a source directory requires a
+`package.xml` with a stable version, as in this revision):
+
+```sh
+install-php-extensions /tmp/php-vips-ext
+```
+
+The alternative, jcupitt/vips v2 with ext-ffi, avoids the custom extension, but
+requires `ffi.enable=true`, with the security implications described above.
+When neither the extension nor ffi is available, the module uses the thumbnailer
+VipsCli, that runs the command `vips`: it is slower for many small images (one
+process by thumbnail), but it requires no php extension.
+
 #### As standard php extension with jcupitt/vips v2 (with php-ffi enabled)
 
 For jcupitt/vips v2, only `ext-ffi` is required, which is standard since php 7.4,
@@ -356,3 +399,7 @@ Copyright
 [OSI]: http://opensource.org
 [GitLab]: https://gitlab.com/Daniel-KM
 [Daniel-KM]: https://gitlab.com/Daniel-KM "Daniel Berthereau"
+[b05b5c5a]: https://github.com/libvips/php-vips-ext/commit/b05b5c5a
+[data/patches/php-vips-ext-php86.patch]: data/patches/php-vips-ext-php86.patch
+[install-php-extensions]: https://github.com/mlocati/docker-php-extension-installer
+[php-vips-ext]: https://github.com/libvips/php-vips-ext
